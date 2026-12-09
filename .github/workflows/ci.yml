@@ -64,6 +64,9 @@ jobs:
       - name: Install Poetry Dependencies
         run: poetry install
 
+      - name: Approve builds
+        run: pnpm approve-builds
+
       - name: Build All
         run: poetry run poe build_all
 
@@ -128,7 +131,7 @@ jobs:
       - name: Run coverage
         run: poetry run coverage xml
 
-      - uses: codecov/codecov-action@v4
+      - uses: codecov/codecov-action@v5
         with:
           files: ./coverage.xml
           name: unittest
@@ -154,11 +157,13 @@ jobs:
     outputs:
       created-tag: ${{ steps.auto-tag.outputs.tag }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          fetch-depth: 2
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v6
@@ -173,21 +178,32 @@ jobs:
         with:
           poetry-version: '2.5.2'
 
-      - name: create tag from pyproject version on change.
+      - name: Create tag from pyproject version if missing
         id: auto-tag
-        uses: salsify/action-detect-and-tag-new-version@v2
-        with:
-          version-command: |
-            poetry version -s
+        run: |
+          version="v$(poetry version -s)"
+          if git ls-remote --exit-code --tags origin "refs/tags/${version}" >/dev/null 2>&1; then
+            echo "Tag ${version} already exists, skipping."
+            echo "tag=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag "${version}"
+          git push origin "${version}"
+          echo "tag=${version}" >> "$GITHUB_OUTPUT"
 
   project-release:
     needs:
       - auto-tag
     if: ${{ needs.auto-tag.outputs.created-tag != '' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Create GitHub release
-        uses: Roang-zero1/github-create-release-action@master
+        uses: softprops/action-gh-release@v2
         with:
           created_tag: ${{ needs.auto-tag.outputs.created-tag }}
         env:
@@ -257,11 +273,6 @@ jobs:
         env:
           PYPI_TOKEN: ${{ secrets.PYPI_TOKEN }}
 
-      - name: publish pip
-        run: poetry publish
-        if:  "${{ env.PYPI_TOKEN != '' }}"
-        env:
-          PYPI_TOKEN: ${{ secrets.PYPI_TOKEN }}
 
   docker-release:
     needs:
@@ -288,7 +299,7 @@ jobs:
         run: |
           export BUILD_DATE=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
           export GIT_HASH=$(git rev-parse --verify HEAD)
-          export repo=theporndatabase
+          export repo=blackibanez
           export version=$( echo "${{ needs.auto-tag.outputs.created-tag }}" | grep -e '[0-9.]*')
           docker build . --build-arg "BUILD_DATE=${BUILD_DATE}" --build-arg "GIT_HASH=${GIT_HASH}" --build-arg "PROJECT_VERSION=${version}" -t "ghcr.io/${repo}/namer:${version}" -t "ghcr.io/${repo}/namer:latest"
           docker push "ghcr.io/${repo}/namer:${version}"

@@ -1,6 +1,10 @@
 // noinspection ES6UnusedImports
 // eslint-disable-next-line no-unused-vars
 import { Modal, Popover } from 'bootstrap'
+import 'bootstrap-icons/font/bootstrap-icons.css'
+import 'datatables.net-bs5/css/dataTables.bootstrap5.css'
+import 'datatables.net-colreorder-bs5/css/colReorder.bootstrap5.css'
+import 'datatables.net-buttons-bs5/css/buttons.bootstrap5.css'
 
 import $ from 'jquery'
 import 'datatables.net-bs5'
@@ -81,6 +85,12 @@ queryInput.on('keyup', function (e) {
   }
 })
 
+queryType.on('change', function () {
+  const isTmdbSearch = queryType.val() === 'TMDb Movies'
+  phashButton.prop('disabled', isTmdbSearch)
+  phashButton.attr('title', isTmdbSearch ? 'PHash is only available for TPDB searches' : 'PHash')
+})
+
 filesResult.on('click', '.match', function () {
   modalButton = $(this)
   const query = modalButton.data('query')
@@ -124,6 +134,7 @@ refreshFiles.on('click', function () {
 
 searchForm.on('shown.bs.modal', function () {
   queryInput.focus()
+  queryType.trigger('change')
 })
 
 resultForm.on('click', '.rename', rename)
@@ -140,9 +151,13 @@ deleteButton.on('click', function () {
 })
 
 function rename () {
+  const card = $(this).closest('.card')
+  const studioInput = card.find('.manual-studio')
+
   const data = {
     file: $(this).data('file'),
-    scene_id: $(this).data('scene-id')
+    scene_id: $(this).data('scene-id'),
+    studio: studioInput.val()
   }
 
   Helpers.request('./api/v1/rename', data, function () {

@@ -281,6 +281,22 @@ class NamerConfig:
     running server that responds like TPDB to predefined queries.
     """
 
+    themoviedb_api_key: Optional[str] = None
+    """
+    Optional TMDb v3 API key used by the web UI to search regular movies.
+    """
+
+    studio_mappings_file: Optional[str] = 'studio_mappings.json'
+    """
+    Optional JSON file mapping studio aliases to a canonical name.
+    Relative paths are resolved from the config file directory when available.
+    """
+
+    studio_mappings: Dict[str, str]
+    """
+    Loaded runtime cache of normalized studio mappings.
+    """
+
     enabled_tagging: bool = False
     """
     Currently metadata pulled from ThePornDB can be added to mp4 files.
@@ -513,6 +529,7 @@ class NamerConfig:
             self.set_uid = os.getuid()
             self.set_gid = os.getgid()
 
+        self.studio_mappings = {}
         self.re_cleanup = [re.compile(rf'\b{regex}\b', re.IGNORECASE) for regex in database.re_cleanup]
 
         if hasattr(self, 'watch_dir'):
@@ -575,6 +592,9 @@ class NamerConfig:
                 'use_requests_cache': self.use_requests_cache,
                 'requests_cache_expire_minutes': self.requests_cache_expire_minutes,
                 'override_tpdb_address': self.override_tpdb_address,
+                'themoviedb_api_key': '*' * len(self.themoviedb_api_key) if self.themoviedb_api_key else None,
+                'studio_mappings_file': self.studio_mappings_file,
+                'studio_mappings': self.studio_mappings,
                 'plex_hack': self.plex_hack,
                 'convert_container_to': self.convert_container_to,
                 'path_cleanup': self.path_cleanup,

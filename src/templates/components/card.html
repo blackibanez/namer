@@ -5,6 +5,7 @@
 {% endif %}
 {% set card_width = '11.5rem' %}
 {% set card_img_height = card_width + ' / 2 * 3' %}
+{% set source_url = file['looked_up']['source_url'] if file['looked_up']['source_url'] else 'https://theporndb.net/' ~ file['looked_up']['uuid'] %}
 <div class="card h-100" style="width:{{ card_width }}">
     <div class="position-absolute top-0 start-100 translate-middle-x">
         <span class="translate-middle-y badge rounded-pill text-bg-secondary">{{ match }}</span>
@@ -20,7 +21,7 @@
         {% endif %}
     </div>
     <img class="card-img-top object-fit-cover" style="height:calc({{ card_img_height }})" src="{{ file['looked_up']['poster_url'] }}" alt="{{ file['looked_up']['name'] }}" data-bs-toggle="tooltip" data-bs-html="true" data-bs-title="{% include 'render/logDetails.html' %}">
-    <div class="card-header text-center p-0">{{ file['looked_up']['type'] }}</div>
+    <div class="card-header text-center p-0">{{ file['looked_up']['type'] }}{% if file['looked_up']['source'] %} - {{ file['looked_up']['source'] }}{% endif %}</div>
     <div class="card-body">
         <h5 class="card-title">{{ file['looked_up']['name'] }}</h5>
         <p class="card-text">{{ file['looked_up']['site'] }}</p>
@@ -39,9 +40,13 @@
             <small class="text-muted">{{ file['looked_up']['date'] }}</small>
         </p>
         {% include 'components/performersBadges.html' %}
+        <div class="form-floating mt-2">
+            <input class="form-control manual-studio" type="text" value="{{ file['looked_up']['site'] }}" placeholder="Studio">
+            <label>Studio override</label>
+        </div>
     </div>
     <div class="card-footer">
-        <a href="https://theporndb.net/{{ file['looked_up']['uuid'] }}" class="btn btn-secondary" target="_blank">Show</a>
+        <a href="{{ source_url }}" class="btn btn-secondary" target="_blank">Show</a>
         <button class="btn btn-primary float-end rename" data-bs-dismiss="modal" data-scene-id="{{ file['looked_up']['uuid'] }}" data-file="{{ data['file'] }}">
             Select
         </button>
