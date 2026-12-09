@@ -16,7 +16,7 @@ jobs:
         python-version: [ '3.11', '3.12', '3.13', '3.14' ]
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v6
         with:
           submodules: true
 
@@ -31,7 +31,7 @@ jobs:
       - name: Install poetry
         uses: abatilo/actions-poetry@v4
         with:
-          poetry-version: '2.2.1'
+          poetry-version: '2.5.2'
 
       - name: Install Go
         uses: actions/setup-go@v6
@@ -47,18 +47,19 @@ jobs:
               choco install -q -y ffmpeg
           elif [ "$RUNNER_OS" == "macOS" ]; then
               env HOMEBREW_NO_AUTO_UPDATE=1 brew install ffmpeg
+              echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
           fi
         shell: bash
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
-          version: 10
+          version: 12
 
       - name: Install Node
         uses: actions/setup-node@v6
         with:
           cache: 'pnpm'
-          node-version: '24'
+          node-version: '26'
 
       - name: Install Poetry Dependencies
         run: poetry install
@@ -73,14 +74,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v6
         with:
           submodules: true
 
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
-          python-version: '3.13'
+          python-version: '3.14'
 
       - name: Display Python version
         run: python --version
@@ -99,23 +100,24 @@ jobs:
               choco install -q -y ffmpeg
           elif [ "$RUNNER_OS" == "macOS" ]; then
               env HOMEBREW_NO_AUTO_UPDATE=1 brew install ffmpeg
+              echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
           fi
         shell: bash
 
       - name: Install poetry
         uses: abatilo/actions-poetry@v4
         with:
-          poetry-version: '2.2.1'
+          poetry-version: '2.5.2'
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
-          version: 10
+          version: 12
 
       - name: Install Node
         uses: actions/setup-node@v6
         with:
           cache: 'pnpm'
-          node-version: '24'
+          node-version: '26'
 
       - name: Install Poetry Dependencies
         run: poetry install
@@ -141,7 +143,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v6
         with:
           submodules: true
 
@@ -159,14 +161,14 @@ jobs:
       contents: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
-          python-version: '3.13'
+          python-version: '3.14'
 
       - name: Display Python version
         run: python --version
@@ -174,7 +176,7 @@ jobs:
       - name: install poetry
         uses: abatilo/actions-poetry@v4
         with:
-          poetry-version: '2.2.1'
+          poetry-version: '2.5.2'
 
       - name: Create tag from pyproject version if missing
         id: auto-tag
@@ -203,8 +205,73 @@ jobs:
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ needs.auto-tag.outputs.created-tag }}
-          generate_release_notes: true
+          created_tag: ${{ needs.auto-tag.outputs.created-tag }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+
+  pip-publish:
+    needs:
+      - auto-tag
+    if: ${{ needs.auto-tag.outputs.created-tag != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          submodules: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Display Python version
+        run: python --version
+
+      - name: Install poetry
+        uses: abatilo/actions-poetry@v4
+        with:
+          poetry-version: '2.5.2'
+
+      - name: Install Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: 'videohashes/go.mod'
+          cache-dependency-path: 'videohashes/go.sum'
+
+      - name: Install ffmpeg
+        run: |
+          if [ "$RUNNER_OS" == "Linux" ]; then
+              sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+          elif [ "$RUNNER_OS" == "Windows" ]; then
+              choco install -q -y ffmpeg
+          elif [ "$RUNNER_OS" == "macOS" ]; then
+              env HOMEBREW_NO_AUTO_UPDATE=1 brew install ffmpeg
+              echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
+          fi
+        shell: bash
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v6
+        with:
+          cache: 'pnpm'
+          node-version: '26'
+
+      - name: Intall Poetry Dependencies
+        run: poetry install
+
+      - name: Build All
+        run: poetry run poe build_all
+
+      - name: Prepare to publish python pips.
+        if:  "${{ env.PYPI_TOKEN != '' }}"
+        run: poetry config pypi-token.pypi "$PYPI_TOKEN"
+        env:
+          PYPI_TOKEN: ${{ secrets.PYPI_TOKEN }}
 
 
   docker-release:
@@ -224,7 +291,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v6
         with:
           submodules: true
 
